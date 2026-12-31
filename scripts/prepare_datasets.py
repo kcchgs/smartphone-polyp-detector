@@ -41,6 +41,7 @@ DEFAULT_ROOTS = {
     "clinicdb": "/mnt/wd4t/polyp/CVC-ClinicDB",
     "li2021": "/mnt/wd4t/polyp/PolypsSet/dataset_original",
     "ldpolypvideo": "/mnt/wd4t/smartphone-polyp-detector/raw/LDPolypVideo",
+    "polypgen": "/mnt/wd4t/smartphone-polyp-detector/raw/PolypGen/PolypGen2021_MultiCenterData_v3",
 }
 
 
@@ -136,6 +137,34 @@ def load_ldpolypvideo(root: str):
     return items
 
 
+def load_polypgen(root: str):
+    """Center-level enforced split: C1-C4 train, C5 val, C6 test (the
+    split PolypGen was designed for — center holdout avoids near-duplicates).
+    bbox txt: 'polyp x1 y1 x2 y2' per line; empty file = negative frame."""
+    items = []
+    center_split = {"C1": "train", "C2": "train", "C3": "train",
+                    "C4": "train", "C5": "val", "C6": "test"}
+    for center, split in center_split.items():
+        img_dir = os.path.join(root, f"data_{center}", f"images_{center}")
+        bbox_dir = os.path.join(root, f"data_{center}", f"bbox_{center}")
+        if not os.path.isdir(img_dir):
+            continue
+        for name in sorted(os.listdir(img_dir)):
+            if not name.lower().endswith((".jpg", ".jpeg", ".png")):
+                continue
+            txt = os.path.join(bbox_dir, os.path.splitext(name)[0] + "_mask.txt")
+            boxes = []
+            if os.path.exists(txt):
+                for line in open(txt, encoding="utf-8"):
+                    parts = line.split()
+                    if len(parts) >= 5:
+                        x1, y1, x2, y2 = map(int, parts[1:5])
+                        boxes.append([x1, y1, x2 - x1, y2 - y1])
+            items.append((os.path.join(img_dir, name), boxes,
+                          f"polypgen:{center}", split))
+    return items
+
+
 def group_by_phash(items, threshold: int = 5):
     paths = [p for p, _ in items]
     hashes = [phash(p) for p in paths]
@@ -160,9 +189,21 @@ def assign_groups(group_keys, seed: int, train_frac: float, val_frac: float):
 
 
 def build(items_with_groups, out: str, seed: int, train_frac: float, val_frac: float):
-    assign = assign_groups([g for _, _, g in items_with_groups], seed, train_frac, val_frac)
+    # items: (path, boxes, group) or (path, boxes, group, preset_split).
+    # Preset splits (PolypGen center holdout) are honored; the rest are
+    # assigned randomly by group.
+    preset, free = {}, []
+    for it in items_with_groups:
+        p, boxes, g = it[:3]
+        if len(it) > 3 and it[3] is not None:
+            preset[g] = it[3]
+        else:
+            free.append((p, boxes, g))
+    assign = dict(preset)
+    assign.update(assign_groups([g for _, _, g in free], seed, train_frac, val_frac))
     splits = defaultdict(list)
-    for p, boxes, g in items_with_groups:
+    for it in items_with_groups:
+        p, boxes, g = it[:3]
         splits[assign[g]].append((p, boxes, g))
     os.makedirs(out, exist_ok=True)
     for split, entries in splits.items():
@@ -201,7 +242,7 @@ def build(items_with_groups, out: str, seed: int, train_frac: float, val_frac: f
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dataset", action="append", required=True,
-                    choices=["kvasir-seg", "clinicdb", "li2021", "ldpolypvideo"])
+                    choices=["kvasir-seg", "clinicdb", "li2021", "ldpolypvideo", "polypgen"])
     ap.add_argument("--out", default="/mnt/wd4t/smartphone-polyp-detector/work/coco")
     ap.add_argument("--seed", type=int, default=20261231)
     ap.add_argument("--train", type=float, default=0.8)
@@ -218,6 +259,8 @@ def main() -> int:
         items.extend(load_li2021(DEFAULT_ROOTS["li2021"], args.manifest))
     if "ldpolypvideo" in args.dataset:
         items.extend(load_ldpolypvideo(DEFAULT_ROOTS["ldpolypvideo"]))
+    if "polypgen" in args.dataset:
+        items.extend(load_polypgen(DEFAULT_ROOTS["polypgen"]))
     if not items:
         print("no items loaded", file=sys.stderr)
         return 1
