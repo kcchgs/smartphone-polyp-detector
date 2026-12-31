@@ -23,7 +23,13 @@ echo "== Part-1 (folder) -> $ARCHIVE_DIR =="
 gdown --folder --continue "$PART1_FOLDER" -O "$ARCHIVE_DIR"
 
 echo "== Part-2 (file) -> $ARCHIVE_DIR =="
-gdown --continue "$PART2_FILE" -O "$ARCHIVE_DIR"
+# NOTE (2026-12-31): Part-2 is the 103 unlabeled "videos without polyps".
+# gdown 6.0.0 fails on its virus-scan interstitial (no confirm token), and
+# the curl confirm flow returns the same interstitial. Part-1 already holds
+# the complete annotated set (Test.rar, TrainValid.rar, videos with
+# polyps.zip), so a Part-2 failure must not abort extraction.
+gdown --continue "$PART2_FILE" -O "$ARCHIVE_DIR" || \
+  echo "WARNING: Part-2 download failed (unlabeled videos only); continuing with Part-1"
 
 echo "== Extract archives into $DEST =="
 cd "$ARCHIVE_DIR"
