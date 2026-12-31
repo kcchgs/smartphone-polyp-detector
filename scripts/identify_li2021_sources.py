@@ -72,19 +72,21 @@ def main() -> int:
             if not m_path:
                 continue
             source, decision, video_id = classify(m_path.group(1))
-            # The image file is named after the XML file itself (train:
-            # <stem>.jpg; validation/test: <stem> with no extension) —
-            # <filename> holds the pre-extraction name and is unreliable.
+            # The image mirrors the XML location: train is flat
+            # (Annotations/<stem>.xml -> Images/<stem>.jpg), validation and
+            # test are nested (Annotations/<idx>/<stem>.xml ->
+            # Images/<idx>/<stem>.jpg). <filename> holds the
+            # pre-extraction name and is unreliable.
             stem = os.path.splitext(os.path.basename(xml))[0]
-            image = next(
-                (os.path.join(root, split, "Images", stem + e)
-                 for e in (".jpg", ".png", ".bmp", ".jpeg", "")
-                 if os.path.exists(os.path.join(root, split, "Images", stem + e))),
-                os.path.join(root, split, "Images", stem),
-            )
+            subdir = os.path.basename(os.path.dirname(xml))
+            base = (os.path.join(root, split, "Images", stem) if subdir == "Annotations"
+                    else os.path.join(root, split, "Images", subdir, stem))
+            image = next((base + e for e in (".jpg", ".png", ".bmp", ".jpeg", "")
+                          if os.path.exists(base + e)), base)
             rows.append({
                 "split": split,
                 "image": image,
+                "xml": os.path.abspath(xml),
                 "source": source,
                 "decision": decision,
                 "video_id": video_id,
@@ -96,7 +98,7 @@ def main() -> int:
 
     os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
     with open(args.out, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=["split", "image", "source", "decision", "video_id"])
+        w = csv.DictWriter(fh, fieldnames=["split", "image", "xml", "source", "decision", "video_id"])
         w.writeheader()
         w.writerows(rows)
 

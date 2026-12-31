@@ -83,11 +83,9 @@ def load_li2021(root: str, manifest: str):
         rows = [r for r in csv.DictReader(fh) if r["decision"] == "keep"]
     items = []
     for r in rows:
-        xml_path = os.path.join(root, r["split"], "Annotations", r["video_id"], os.path.splitext(os.path.basename(r["image"]))[0] + ".xml")
-        if not os.path.exists(xml_path):
-            # train split stores annotations flat
-            xml_path = os.path.join(root, r["split"], "Annotations",
-                                    os.path.splitext(os.path.basename(r["image"]))[0] + ".xml")
+        xml_path = r.get("xml") or os.path.join(
+            root, r["split"], "Annotations",
+            os.path.splitext(os.path.basename(r["image"]))[0] + ".xml")
         try:
             tree = ET.parse(xml_path)
         except (ET.ParseError, FileNotFoundError):
