@@ -45,13 +45,25 @@ def _dct_matrix(n: int) -> np.ndarray:
     return c * np.sqrt(2 / n)
 
 
+def _load_gray_32(path: str) -> np.ndarray:
+    try:
+        with Image.open(path) as im:
+            return np.asarray(im.convert("L").resize((32, 32), Image.LANCZOS),
+                              dtype=np.float64)
+    except Exception:
+        # Some TIFFs (e.g. CVC-ClinicDB) are unreadable by PIL.
+        import cv2
+        gray = cv2.imread(path, cv2.IMREAD_GRAYSCALE)
+        if gray is None:
+            raise
+        return cv2.resize(gray, (32, 32), interpolation=cv2.INTER_AREA).astype(np.float64)
+
+
 def phash(path: str) -> int:
     global _DCT_CACHE
     if _DCT_CACHE is None:
         _DCT_CACHE = _dct_matrix(32)
-    with Image.open(path) as im:
-        gray = np.asarray(im.convert("L").resize((32, 32), Image.LANCZOS),
-                          dtype=np.float64)
+    gray = _load_gray_32(path)
     dct = _DCT_CACHE @ gray @ _DCT_CACHE.T
     low = dct[:8, :8]
     median = np.median(low[1:, 1:])  # exclude DC term

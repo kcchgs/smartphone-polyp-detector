@@ -69,11 +69,19 @@ def main() -> int:
             except OSError:
                 continue
             m_path = re.search(r"<path>([^<]*)</path>", text)
-            m_name = re.search(r"<filename>([^<]*)</filename>", text)
-            if not m_path or not m_name:
+            if not m_path:
                 continue
             source, decision, video_id = classify(m_path.group(1))
-            image = os.path.join(root, split, "Images", os.path.basename(m_name.group(1)))
+            # The image file is named after the XML file itself (train:
+            # <stem>.jpg; validation/test: <stem> with no extension) —
+            # <filename> holds the pre-extraction name and is unreliable.
+            stem = os.path.splitext(os.path.basename(xml))[0]
+            image = next(
+                (os.path.join(root, split, "Images", stem + e)
+                 for e in (".jpg", ".png", ".bmp", ".jpeg", "")
+                 if os.path.exists(os.path.join(root, split, "Images", stem + e))),
+                os.path.join(root, split, "Images", stem),
+            )
             rows.append({
                 "split": split,
                 "image": image,
