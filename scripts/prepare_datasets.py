@@ -40,6 +40,7 @@ DEFAULT_ROOTS = {
     "kvasir-seg": os.path.expanduser("~/polyp/data/Kvasir-SEG"),
     "clinicdb": "/mnt/wd4t/polyp/CVC-ClinicDB",
     "li2021": "/mnt/wd4t/polyp/PolypsSet/dataset_original",
+    "ldpolypvideo": "/mnt/wd4t/smartphone-polyp-detector/raw/LDPolypVideo",
 }
 
 
@@ -104,6 +105,37 @@ def load_li2021(root: str, manifest: str):
     return items
 
 
+def load_ldpolypvideo(root: str):
+    """Annotations/<video_id>/<frame>.txt: first line 0/1 flag, then one
+    'x1 y1 x2 y2' box per line. Grouped by video_id (split by video)."""
+    items = []
+    for split_dir in ("TrainValid", "Test"):
+        base = os.path.join(root, split_dir, split_dir)
+        if not os.path.isdir(base):
+            base = os.path.join(root, split_dir)
+        for video_id in sorted(os.listdir(os.path.join(base, "Images"))):
+            img_dir = os.path.join(base, "Images", video_id)
+            ann_dir = os.path.join(base, "Annotations", video_id)
+            if not os.path.isdir(img_dir) or not os.path.isdir(ann_dir):
+                continue
+            for name in sorted(os.listdir(img_dir)):
+                if not name.lower().endswith((".jpg", ".jpeg")):
+                    continue
+                txt = os.path.join(ann_dir, os.path.splitext(name)[0] + ".txt")
+                boxes = []
+                if os.path.exists(txt):
+                    lines = open(txt, encoding="utf-8").read().splitlines()
+                    if lines and lines[0].strip() == "1":
+                        for line in lines[1:]:
+                            parts = line.split()
+                            if len(parts) >= 4:
+                                x1, y1, x2, y2 = map(int, parts[:4])
+                                boxes.append([x1, y1, x2 - x1, y2 - y1])
+                items.append((os.path.join(img_dir, name), boxes,
+                              f"ldpolypvideo:{split_dir}:{video_id}"))
+    return items
+
+
 def group_by_phash(items, threshold: int = 5):
     paths = [p for p, _ in items]
     hashes = [phash(p) for p in paths]
@@ -165,7 +197,7 @@ def build(items_with_groups, out: str, seed: int, train_frac: float, val_frac: f
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dataset", action="append", required=True,
-                    choices=["kvasir-seg", "clinicdb", "li2021"])
+                    choices=["kvasir-seg", "clinicdb", "li2021", "ldpolypvideo"])
     ap.add_argument("--out", default="/mnt/wd4t/smartphone-polyp-detector/work/coco")
     ap.add_argument("--seed", type=int, default=20261231)
     ap.add_argument("--train", type=float, default=0.8)
@@ -180,6 +212,8 @@ def main() -> int:
         items.extend(group_by_phash(load_clinicdb(DEFAULT_ROOTS["clinicdb"])))
     if "li2021" in args.dataset:
         items.extend(load_li2021(DEFAULT_ROOTS["li2021"], args.manifest))
+    if "ldpolypvideo" in args.dataset:
+        items.extend(load_ldpolypvideo(DEFAULT_ROOTS["ldpolypvideo"]))
     if not items:
         print("no items loaded", file=sys.stderr)
         return 1
