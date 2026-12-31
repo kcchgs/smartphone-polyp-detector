@@ -163,23 +163,27 @@ def build(items_with_groups, out: str, seed: int, train_frac: float, val_frac: f
     assign = assign_groups([g for _, _, g in items_with_groups], seed, train_frac, val_frac)
     splits = defaultdict(list)
     for p, boxes, g in items_with_groups:
-        splits[assign[g]].append((p, boxes))
+        splits[assign[g]].append((p, boxes, g))
     os.makedirs(out, exist_ok=True)
     for split, entries in splits.items():
         img_dir = os.path.join(out, split)
         os.makedirs(img_dir, exist_ok=True)
         coco_images, coco_anns = [], []
         ann_id = 0
-        for img_id, (src, boxes) in enumerate(entries, 1):
+        for img_id, (src, boxes, group) in enumerate(entries, 1):
+            # Prefix with the group id: frame names such as 0001.jpg recur
+            # across videos and would otherwise overwrite each other.
+            rel = os.path.join(group.replace(":", "_"), os.path.basename(src))
+            dst = os.path.join(img_dir, rel)
             im = cv2.imread(src, cv2.IMREAD_UNCHANGED)
             if im is None:
                 print(f"cannot read {src}, skipping", file=sys.stderr)
                 continue
             h, w = im.shape[:2]
-            dst = os.path.join(img_dir, os.path.basename(src))
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
             if not os.path.exists(dst):
                 shutil.copy2(src, dst)
-            coco_images.append({"id": img_id, "file_name": os.path.basename(src),
+            coco_images.append({"id": img_id, "file_name": rel,
                                 "width": w, "height": h})
             for b in boxes:
                 ann_id += 1
