@@ -1,0 +1,46 @@
+# Android / Gradle
+.gradle/
+build/
+*/build/
+local.properties
+*.apk
+*.aab
+*.keystore
+*.jks
+.cxx/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# Data and model artifacts — never commit raw data or weights
+data/raw/
+*.tflite
+*.onnx
+*.pth
+*.pt
+*.ckpt
+*.h5
+*.safetensors
+*.zip
+*.tar.gz
+*.rar
+*.mp4
+*.avi
+*.tif
+*.png
+*.jpg
+!docs/**/*.png
+!docs/**/*.jpg
+
+# Logs / misc
+*.log
+.DS_Store
