@@ -15,10 +15,10 @@ OUT="${POLYP_OUT:-/mnt/wd4t/smartphone-polyp-detector/work/train}"
 
 mkdir -p "$OUT"
 export PYTHONPATH="${PYTHONPATH:-}:$YOLOX"
-export CUDA_VISIBLE_DEVICES=0
+export CUDA_VISIBLE_DEVICES=1
 
 exec "$VENV" "$YOLOX/tools/train.py" \
     -f "$REPO/training/polyp_v2_s.py" \
-    -d 1 -b 16 --fp16 \
+    -d 1 -b 24 --fp16 \
     -c "$HOME/polyp/dl/yolox_s.pth" \
     --name polyp_v2_s
